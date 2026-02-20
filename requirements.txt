@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+python-multipart
+mysql-connector-python
+python-dotenv
+numpy
+opencv-python-headless
+face_recognition
