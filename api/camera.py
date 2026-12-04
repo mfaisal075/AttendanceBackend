@@ -49,6 +49,17 @@ async def camera_start(
     The embeddings for this tenant are loaded into RAM on first start
     (and refreshed when ``POST /register_face`` is called).
     """
+    from config import ENABLE_SERVER_CAMERA
+
+    if not ENABLE_SERVER_CAMERA:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "status": "error",
+                "message": "Server-side camera streaming is disabled.",
+            },
+        )
+
     mgr = get_camera_manager(request)
     try:
         session = mgr.start(
@@ -61,7 +72,7 @@ async def camera_start(
         raise HTTPException(status_code=400, detail={"status": "error", "message": str(exc)})
     except Exception as exc:
         logger.exception("Failed to start camera session")
-        raise HTTPException(status_code=500, detail={"status": "error", "message": str(exc)})
+        raise HTTPException(status_code=500, detail={"status": "error", "message": "Failed to start camera session."})
 
     return {
         "status": "success",
@@ -352,10 +363,9 @@ async def camera_frame(
     import time as _time
 
     # 1. Read & decode
-    try:
-        image_bytes = await file.read()
-    except Exception:
-        raise HTTPException(status_code=400, detail={"status": "error", "message": "Failed to read uploaded file."})
+    from api.deps import read_upload_image
+
+    image_bytes = await read_upload_image(file)
 
     from recognition.engine import decode_and_resize, run_inference
 

@@ -18,6 +18,8 @@ import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from starlette.requests import Request
 
+from api.deps import read_upload_limited
+from config import MAX_REGISTER_FILES
 from database import store_face_encoding
 from recognition.engine import decode_and_resize, run_inference
 
@@ -144,19 +146,22 @@ async def register_face(
     image_sources: list[tuple[str, bytes]] = []
 
     if file is not None:
-        try:
-            contents = await file.read()
-        except Exception:
-            raise HTTPException(status_code=400, detail="Failed to read uploaded file.")
+        contents = await read_upload_limited(file, label=file.filename or "image")
         image_sources.append((file.filename or "single_shot", contents))
 
     if files is not None:
+        if len(files) > MAX_REGISTER_FILES:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "status": "error",
+                    "message": f"Too many files uploaded (max {MAX_REGISTER_FILES}).",
+                },
+            )
         for i, f in enumerate(files):
-            try:
-                contents = await f.read()
-            except Exception:
-                raise HTTPException(status_code=400, detail=f"Failed to read file #{i + 1}.")
-            image_sources.append((f.filename or f"shot_{i + 1}", contents))
+            label = f.filename or f"shot_{i + 1}"
+            contents = await read_upload_limited(f, label=label)
+            image_sources.append((label, contents))
 
     if not image_sources:
         raise HTTPException(
@@ -225,7 +230,7 @@ async def register_face(
         logger.error("DB error during registration: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "message": f"Database error: {exc}"},
+            detail={"status": "error", "message": "Internal database error. Please try again."},
         )
 
     # ---- invalidate cache ----
@@ -264,7 +269,7 @@ async def get_registered_students(
         logger.error("Error fetching registered students: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "message": f"Database error: {exc}"},
+            detail={"status": "error", "message": "Internal database error. Please try again."},
         )
 
     return {

@@ -108,6 +108,7 @@ def _exif_rotate(image_bytes: bytes) -> np.ndarray:
 
     from PIL import Image, ImageOps
 
+    Image.MAX_IMAGE_PIXELS = 25_000_000  # guard against decompression bombs
     pil_image = Image.open(BytesIO(image_bytes))
     pil_image = ImageOps.exif_transpose(pil_image)
     rgb = np.array(pil_image.convert("RGB"))

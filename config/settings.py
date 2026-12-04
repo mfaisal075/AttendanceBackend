@@ -34,6 +34,23 @@ LARAVEL_ATTENDANCE_URL = os.getenv(
     "https://live.capobrain.com/api/face-attendance/mark",
 )
 FACE_BACKEND_API_KEY = os.getenv("FACE_BACKEND_API_KEY", "")
+APP_API_KEY = os.getenv("APP_API_KEY", "").strip()
+ENABLE_SERVER_CAMERA = os.getenv("ENABLE_SERVER_CAMERA", "false").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
+
+# ---------------------------------------------------------------------------
+# Security & Production Hardening
+# ---------------------------------------------------------------------------
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+ENABLE_DOCS = os.getenv(
+    "ENABLE_DOCS",
+    "false" if ENVIRONMENT == "production" else "true",
+).strip().lower() in ("1", "true", "yes")
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))  # 10 MB per image
+MAX_REGISTER_FILES = int(os.getenv("MAX_REGISTER_FILES", "12"))
 
 # ---------------------------------------------------------------------------
 # InsightFace model configuration

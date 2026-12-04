@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from config import (
+    APP_API_KEY,
     ATTENDANCE_COOLDOWN_SECONDS,
     ATTENDANCE_DRAIN_TIMEOUT,
     ATTENDANCE_MAX_RETRIES,
     ATTENDANCE_QUEUE_MAX_SIZE,
     ATTENDANCE_RETRY_BACKOFF,
     ATTENDANCE_WORKERS,
+    ENABLE_DOCS,
     LOG_LEVEL,
     SIMILARITY_THRESHOLD,
 )
@@ -86,6 +89,14 @@ async def lifespan(app: FastAPI):
     ctx["attendance_worker"].start()
     logger.info("Attendance worker(s) started.")
 
+    if not APP_API_KEY:
+        logger.warning(
+            "APP_API_KEY is not set — API endpoints are unauthenticated! "
+            "Set APP_API_KEY in .env before deploying to production."
+        )
+    else:
+        logger.info("APP_API_KEY authentication enabled.")
+
     yield  # ← application runs here
 
     # --- Shutdown ---
@@ -110,6 +121,9 @@ app = FastAPI(
     description="InsightFace-powered real-time multi-person facial recognition for school attendance.",
     version="3.0.0",
     lifespan=lifespan,
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
 
 # --- Validation error handler ---
@@ -118,6 +132,27 @@ app = FastAPI(
 # app can display a human-readable reason.
 from fastapi.exceptions import RequestValidationError                  # noqa: E402
 from fastapi.responses import JSONResponse                            # noqa: E402
+
+
+# --- App API Key authentication middleware ---
+_PUBLIC_PATHS = {"/"}
+
+
+@app.middleware("http")
+async def verify_app_api_key(request, call_next):
+    """Require X-APP-KEY (or Authorization: Bearer <key>) when APP_API_KEY is set."""
+    if APP_API_KEY and request.url.path not in _PUBLIC_PATHS:
+        provided = request.headers.get("x-app-key", "").strip()
+        if not provided:
+            auth = request.headers.get("authorization", "")
+            if auth.lower().startswith("bearer "):
+                provided = auth[7:].strip()
+        if not provided or not hmac.compare_digest(provided, APP_API_KEY):
+            return JSONResponse(
+                status_code=401,
+                content={"status": "error", "message": "Unauthorized"},
+            )
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)

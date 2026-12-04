@@ -13,7 +13,7 @@ import logging
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from starlette.requests import Request
 
-from api.deps import student_response
+from api.deps import read_upload_image, student_response
 from cache.embedding_cache import parse_face_encoding
 from database import check_attendance_exists, fetch_registered_students, insert_attendance
 from recognition.engine import decode_and_resize, detect_and_encode, find_best_match
@@ -40,10 +40,7 @@ async def mark_attendance(
       (unless already marked today).
     """
     # 1. Read & decode
-    try:
-        image_bytes = await file.read()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Failed to read uploaded file.")
+    image_bytes = await read_upload_image(file)
 
     try:
         image = decode_and_resize(image_bytes)
@@ -93,7 +90,7 @@ async def mark_attendance(
             logger.error("DB error fetching students: %s", exc)
             raise HTTPException(
                 status_code=500,
-                detail={"status": "error", "message": f"Could not connect to {db_name}: {exc}"},
+                detail={"status": "error", "message": "Internal database error."},
             )
 
         if not students:
@@ -137,7 +134,7 @@ async def mark_attendance(
         logger.error("DB error checking attendance: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "message": f"Database error: {exc}"},
+            detail={"status": "error", "message": "Internal database error."},
         )
 
     if already:
@@ -156,7 +153,7 @@ async def mark_attendance(
         logger.error("DB error inserting attendance: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "message": f"Database error: {exc}"},
+            detail={"status": "error", "message": "Internal database error."},
         )
 
     if outcome == "already_marked":

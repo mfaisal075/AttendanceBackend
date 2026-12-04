@@ -6,8 +6,53 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
+
+from config import MAX_UPLOAD_BYTES
+
+
+async def read_upload_limited(
+    upload: UploadFile,
+    max_bytes: int = MAX_UPLOAD_BYTES,
+    label: str = "uploaded file",
+) -> bytes:
+    """Read an uploaded file in chunks and reject if empty or larger than *max_bytes*."""
+    chunks: list[bytes] = []
+    total = 0
+    chunk_size = 256 * 1024  # 256 KB
+    try:
+        while True:
+            chunk = await upload.read(chunk_size)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail={
+                        "status": "error",
+                        "message": f"{label} exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB).",
+                    },
+                )
+            chunks.append(chunk)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail={"status": "error", "message": f"Failed to read {label}."},
+        )
+
+    if total == 0:
+        raise HTTPException(
+            status_code=400,
+            detail={"status": "error", "message": f"Empty {label}."},
+        )
+    return b"".join(chunks)
+
+
+read_upload_image = read_upload_limited
 
 
 # ---------------------------------------------------------------------------
