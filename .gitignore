@@ -1,0 +1,8 @@
+.env
+myenv/
+__pycache__/
+.debug_images/
+.insightface_models/
+*.pyc
+.DS_Store
+face_store.db*

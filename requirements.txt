@@ -1,8 +1,13 @@
-fastapi
-uvicorn
-python-multipart
-mysql-connector-python
-python-dotenv
-numpy
-opencv-python-headless
-face_recognition
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0
+python-multipart>=0.0.6
+mysql-connector-python>=8.0.0
+python-dotenv>=1.0.0
+numpy>=1.24.0
+opencv-python-headless>=4.8.0
+insightface>=0.7.3
+onnxruntime>=1.15.0
+Pillow>=10.0.0
+
+# Optional — install for faster similarity search with large candidate sets (>10k)
+# faiss-cpu>=1.8.0
