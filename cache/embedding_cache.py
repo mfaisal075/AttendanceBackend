@@ -114,7 +114,12 @@ class EmbeddingCache:
         return self._entries.get(tenant)
 
     def ensure_loaded(
-        self, tenant: str, db_name: str, db_user: str, db_pass: str
+        self,
+        tenant: str,
+        db_name: str,
+        db_user: str,
+        db_pass: str,
+        laravel_url: str = "",
     ) -> TenantSnapshot:
         """
         Return the snapshot for *tenant*, loading it from the database
@@ -134,10 +139,15 @@ class EmbeddingCache:
             existing = self.get(tenant)
             if existing is not None:
                 return existing
-            return self.load(tenant, db_name, db_user, db_pass)
+            return self.load(tenant, db_name, db_user, db_pass, laravel_url=laravel_url)
 
     def load(
-        self, tenant: str, db_name: str, db_user: str, db_pass: str
+        self,
+        tenant: str,
+        db_name: str,
+        db_user: str,
+        db_pass: str,
+        laravel_url: str = "",
     ) -> TenantSnapshot:
         """
         Fetch all registered students from the database, build the
@@ -146,7 +156,7 @@ class EmbeddingCache:
         logger.info("Loading embeddings for tenant '%s' …", tenant)
         start = time.perf_counter()
 
-        rows = self._db_fetcher(db_name, db_user, db_pass)
+        rows = self._db_fetcher(db_name, db_user, db_pass, laravel_url=laravel_url)
         students, embeddings = self._deserialize(rows)
 
         if not students:

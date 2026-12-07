@@ -24,8 +24,10 @@ from mysql.connector.pooling import MySQLConnectionPool, PooledMySQLConnection
 from config import DB_HOST, DB_PASSWORD, DB_PORT, DB_USER, STORAGE_MODE
 from database.local_api import (
     PermanentAttendanceError,
+    fetch_registered_students_laravel,
     fetch_registered_students_local,
     mark_attendance_via_api,
+    store_face_encoding_laravel,
     store_face_encoding_local,
 )
 
@@ -139,13 +141,18 @@ def store_face_encoding(
     user_id: str,
     encoding_json: str,
     student_name: str = "",
+    laravel_url: str = "",
 ) -> None:
     """
     Persist a face embedding for a student.
 
+    In ``laravel_api`` mode, sends the embedding to Laravel's ``/register`` endpoint.
     In ``local_api`` mode, stores the embedding in the local SQLite DB.
     In ``mysql`` mode, updates ``students.face_encoding`` in the tenant MySQL DB.
     """
+    if STORAGE_MODE == "laravel_api":
+        store_face_encoding_laravel(db_name, user_id, encoding_json, laravel_url=laravel_url)
+        return
     if STORAGE_MODE == "local_api":
         store_face_encoding_local(db_name, user_id, encoding_json, student_name=student_name)
         return
@@ -168,10 +175,13 @@ def fetch_registered_students(
     db_name: str,
     db_username: str,
     db_password: str,
+    laravel_url: str = "",
 ) -> List[Dict[str, Any]]:
     """
     Return all students that have a stored face embedding.
     """
+    if STORAGE_MODE == "laravel_api":
+        return fetch_registered_students_laravel(db_name, laravel_url=laravel_url)
     if STORAGE_MODE == "local_api":
         return fetch_registered_students_local(db_name)
 
@@ -210,7 +220,7 @@ def check_attendance_exists(
     the authoritative daily duplicate check in a single round-trip, so this
     returns ``False`` here.
     """
-    if STORAGE_MODE == "local_api":
+    if STORAGE_MODE in ("local_api", "laravel_api"):
         return False
 
     conn = get_db_connection(db_name, db_username, db_password)
@@ -233,14 +243,15 @@ def insert_attendance(
     db_username: str,
     db_password: str,
     student: Dict[str, Any],
+    laravel_url: str = "",
 ) -> str:
     """
     Insert a new attendance record for the matched student.
 
     Returns ``"marked"`` or ``"already_marked"``.
     """
-    if STORAGE_MODE == "local_api":
-        return mark_attendance_via_api(db_name, int(student["id"]))
+    if STORAGE_MODE in ("local_api", "laravel_api"):
+        return mark_attendance_via_api(db_name, int(student["id"]), laravel_url=laravel_url)
 
     conn = get_db_connection(db_name, db_username, db_password)
     try:

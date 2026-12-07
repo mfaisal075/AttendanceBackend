@@ -29,6 +29,7 @@ async def mark_attendance(
     db_name: str = Form(...),
     db_username: str = Form(""),
     db_password: str = Form(""),
+    laravel_url: str = Form(""),
     file: UploadFile = File(...),
 ):
     """
@@ -85,7 +86,11 @@ async def mark_attendance(
     # 4. Fallback: fetch from DB and linear scan
     if best_match is None:
         try:
-            students = fetch_registered_students(db_name, db_username, db_password)
+            students = fetch_registered_students(
+                db_name, db_username, db_password, laravel_url=laravel_url,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={"status": "error", "message": str(exc)})
         except Exception as exc:
             logger.error("DB error fetching students: %s", exc)
             raise HTTPException(
@@ -148,7 +153,11 @@ async def mark_attendance(
 
     # 7. Insert attendance
     try:
-        outcome = insert_attendance(db_name, db_username, db_password, best_match)
+        outcome = insert_attendance(
+            db_name, db_username, db_password, best_match, laravel_url=laravel_url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"status": "error", "message": str(exc)})
     except Exception as exc:
         logger.error("DB error inserting attendance: %s", exc)
         raise HTTPException(

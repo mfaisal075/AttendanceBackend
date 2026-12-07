@@ -347,6 +347,7 @@ async def camera_frame(
     db_name: str = Form(...),
     db_username: str = Form(""),
     db_password: str = Form(""),
+    laravel_url: str = Form(""),
     file: UploadFile = File(...),
 ):
     """
@@ -396,12 +397,14 @@ async def camera_frame(
     emb_cache = get_embedding_cache(request)
     snapshot = emb_cache.get(db_name) if emb_cache else None
 
-    # Lazy-load if the cache is cold AND we have credentials (or local_api mode)
+    # Lazy-load if the cache is cold AND we have credentials (or API storage mode)
     from config import DB_USER, STORAGE_MODE
-    has_creds = bool(STORAGE_MODE == "local_api" or DB_USER or db_username)
+    has_creds = bool(STORAGE_MODE in ("local_api", "laravel_api") or DB_USER or db_username)
     if snapshot is None and emb_cache is not None and has_creds:
         try:
-            snapshot = emb_cache.ensure_loaded(db_name, db_name, db_username, db_password)
+            snapshot = emb_cache.ensure_loaded(
+                db_name, db_name, db_username, db_password, laravel_url=laravel_url,
+            )
         except Exception as exc:
             logger.warning("Frame: could not load embedding cache: %s", exc)
 
@@ -455,6 +458,7 @@ async def camera_frame(
                             student=match.student,
                             similarity=match.similarity,
                             detected_at=_time.monotonic(),
+                            laravel_url=laravel_url,
                         )
                     )
                     if not enqueued:

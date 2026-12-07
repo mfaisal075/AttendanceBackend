@@ -119,6 +119,7 @@ async def register_face(
     db_username: str = Form(""),
     db_password: str = Form(""),
     user_id: str = Form(...),
+    laravel_url: str = Form(""),
     file: UploadFile | None = File(None),
     files: List[UploadFile] | None = File(None),
 ):
@@ -224,8 +225,16 @@ async def register_face(
 
     try:
         store_face_encoding(
-            db_name, db_username, db_password, user_id, encoding_json, student_name=name,
+            db_name,
+            db_username,
+            db_password,
+            user_id,
+            encoding_json,
+            student_name=name,
+            laravel_url=laravel_url,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"status": "error", "message": str(exc)})
     except Exception as exc:
         logger.error("DB error during registration: %s", exc)
         raise HTTPException(
@@ -259,12 +268,17 @@ async def get_registered_students(
     db_name: str,
     db_username: str = "",
     db_password: str = "",
+    laravel_url: str = "",
 ):
     """Return IDs and names of students with registered face embeddings for *db_name*."""
     from database import fetch_registered_students
 
     try:
-        students = fetch_registered_students(db_name, db_username, db_password)
+        students = fetch_registered_students(
+            db_name, db_username, db_password, laravel_url=laravel_url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"status": "error", "message": str(exc)})
     except Exception as exc:
         logger.error("Error fetching registered students: %s", exc)
         raise HTTPException(

@@ -28,6 +28,7 @@ class AttendanceJob:
     student: Dict[str, Any]  # full candidate row (id, cand_name, cand_* ids …)
     similarity: float
     detected_at: float      # time.monotonic() when the face was detected
+    laravel_url: str = ""
 
 
 class AttendanceQueue:

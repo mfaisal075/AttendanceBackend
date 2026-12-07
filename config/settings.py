@@ -20,11 +20,12 @@ DB_USER = os.getenv("DB_USER", "")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 
 # ---------------------------------------------------------------------------
-# Storage & Attendance Mode ("mysql" | "local_api")
+# Storage & Attendance Mode ("mysql" | "local_api" | "laravel_api")
 # ---------------------------------------------------------------------------
-# - "mysql"     : Direct per-tenant MySQL for both face embeddings and attendance
-# - "local_api" : Local SQLite for face embeddings + Laravel REST API for attendance
-STORAGE_MODE = os.getenv("STORAGE_MODE", "mysql").strip().lower()
+# - "mysql"       : Direct per-tenant MySQL for both face embeddings and attendance
+# - "local_api"   : Local SQLite for face embeddings + Laravel REST API for attendance
+# - "laravel_api" : Laravel REST APIs for face register, students fetch, and attendance
+STORAGE_MODE = os.getenv("STORAGE_MODE", "laravel_api").strip().lower()
 LOCAL_FACE_DB_PATH = os.getenv(
     "LOCAL_FACE_DB_PATH",
     os.path.join(os.path.dirname(__file__), "..", "face_store.db"),
@@ -33,6 +34,18 @@ LARAVEL_ATTENDANCE_URL = os.getenv(
     "LARAVEL_ATTENDANCE_URL",
     "https://live.capobrain.com/api/face-attendance/mark",
 )
+_default_register_url = (
+    LARAVEL_ATTENDANCE_URL[:-5] + "/register"
+    if LARAVEL_ATTENDANCE_URL.endswith("/mark")
+    else "https://live.capobrain.com/api/face-attendance/register"
+)
+_default_students_url = (
+    LARAVEL_ATTENDANCE_URL[:-5] + "/students"
+    if LARAVEL_ATTENDANCE_URL.endswith("/mark")
+    else "https://live.capobrain.com/api/face-attendance/students"
+)
+LARAVEL_REGISTER_URL = os.getenv("LARAVEL_REGISTER_URL", _default_register_url)
+LARAVEL_STUDENTS_URL = os.getenv("LARAVEL_STUDENTS_URL", _default_students_url)
 FACE_BACKEND_API_KEY = os.getenv("FACE_BACKEND_API_KEY", "")
 APP_API_KEY = os.getenv("APP_API_KEY", "").strip()
 ENABLE_SERVER_CAMERA = os.getenv("ENABLE_SERVER_CAMERA", "false").strip().lower() in (

@@ -123,7 +123,11 @@ class AttendanceWorker:
                     return
 
                 outcome = insert_attendance(
-                    job.db_name, job.db_username, job.db_password, job.student,
+                    job.db_name,
+                    job.db_username,
+                    job.db_password,
+                    job.student,
+                    laravel_url=job.laravel_url,
                 )
                 if outcome == "already_marked":
                     logger.info(
